@@ -101,6 +101,7 @@
         <div class="prose">
           <p>When the agent invokes <code>boxbox()</code>, the kernel suspends task execution and preserves the accumulated trajectory, terminal session, and workspace. It launches a review session in which the agent examines its experience, diagnoses harness limitations, and commits revisions.</p>
           <p>The full executable harness is editable, including prompts, tools, execution logic, and context management. The kernel remains separate: it validates a candidate, activates the revised runtime on success, and retains or restores the predecessor if validation or activation fails. Runtime faults can also trigger recovery and review.</p>
+          <p>During review, the agent draws on its task trajectory to design experiments and can compare the current and revised harnesses from the same starting state. Based on that comparison, it can retain the current harness or commit a revision for reuse during the task.</p>
           <p>The revised harness governs both subsequent task execution and future reviews, enabling <strong>recursive improvement</strong>. The task-solving agent decides when to allocate its remaining budget to harness revision. The underlying language model stays fixed.</p>
         </div>
       </section>
@@ -117,10 +118,10 @@
         <div class="prose">
           <h3>Evaluation</h3>
           <p>The agent chooses when to submit project snapshots. The Judge evaluates correctness and performance in separate containers, keeping verifier code and held-out correctness cases outside the agent’s workspace. Verification time counts toward the task budget.</p>
-          <p>We track <strong>best-so-far correct speedup</strong>: the largest correctness-preserving speedup observed by a given time, relative to the unmodified project. Incorrect submissions score zero, and the unmodified project supplies a 1× baseline. Scores are attributed to evaluation start times.</p>
+          <p>We track <strong>best-so-far correct speedup</strong>: the largest correctness-preserving speedup observed by a given time, relative to the unmodified project. Incorrect submissions score zero, and the unmodified project supplies a 1× baseline. Scores are attributed to evaluation start times. Under a four-hour budget, a submission counts if the Judge starts evaluating it by hour four, even if the result arrives later.</p>
         </div>
         <figure class="paper-figure">
-          <img src="figures/perfrace-composition.svg" width="860" height="474" alt="PerfRace has 29 data systems tasks, 28 developer tools, 21 numerical computing, 10 geometry, 7 media processing, and 5 security tasks. Examples include DuckDB.NET taxi data import, CCC SQLite compilation, Reactant image classifier training, and FluidSynth MIDI synthesis." loading="lazy" />
+          <img src="figures/perfrace-composition.svg" width="860" height="474" alt="PerfRace has 28 data systems tasks, 28 developer tools, 22 numerical computing, 10 geometry, 7 media processing, and 5 security tasks. Examples include DuckDB.NET taxi data import, CCC SQLite compilation, Reactant image classifier training, and FluidSynth MIDI synthesis." loading="lazy" />
           <figcaption><strong>Benchmark composition.</strong> Six workload domains and 100 tasks. Each editable software project is paired with a fixed application workload.</figcaption>
         </figure>
       </section>
@@ -136,7 +137,7 @@
             <figcaption><strong>Task performance.</strong> Speedup against elapsed task time.</figcaption>
           </figure>
           <figure class="paper-figure">
-            <img src="figures/boxbox-speedup-vs-cost.svg" width="245" height="173" alt="Aggregate speedup versus mean cumulative model cost for the four methods. BOXBOX achieves higher speedup at matched cost, while Harness Scaling has the lower total cost." loading="lazy" />
+            <img src="figures/boxbox-speedup-vs-cost.svg" width="245" height="173" alt="Aggregate speedup versus mean cumulative model cost for the four methods. BOXBOX achieves higher speedup at matched cost, while Harness Scaling has the lowest average model cost at four hours." loading="lazy" />
             <figcaption><strong>Cost efficiency.</strong> Speedup against cumulative model cost.</figcaption>
           </figure>
         </div>
@@ -146,22 +147,22 @@
             <caption>50 test tasks, three four-hour runs per method and task.</caption>
             <thead><tr><th scope="col">Method</th><th scope="col">Speedup@4h ↑</th><th scope="col">Avg. cost ↓</th><th scope="col">Speedup/$ ↑</th></tr></thead>
             <tbody>
-              <tr><th scope="row">Frozen Harness</th><td>1.442×</td><td>$23.22</td><td>0.2142</td></tr>
+              <tr><th scope="row">Frozen Harness</th><td>1.442×</td><td>$23.21</td><td>0.2143</td></tr>
               <tr><th scope="row">Harness Evolution</th><td>1.281×</td><td>$24.56</td><td>0.1243</td></tr>
               <tr><th scope="row">Harness Scaling</th><td>1.539×</td><td>$12.98</td><td>0.2872</td></tr>
-              <tr class="our-result"><th scope="row">BOXBOX (Ours)</th><td><strong>1.702×</strong></td><td>$16.43</td><td><strong>0.4886</strong></td></tr>
+              <tr class="our-result"><th scope="row">BOXBOX (Ours)</th><td><strong>1.702×</strong></td><td>$16.41</td><td><strong>0.4890</strong></td></tr>
             </tbody>
           </table>
         </div>
-        <p class="table-note">Model cost is the mean per test run, including online harness optimization. Speedup/$ is the mean of task-level ratios, not the ratio of the aggregate columns. Harness Evolution’s offline training and validation costs are excluded.</p>
+        <p class="table-note">Model cost is the mean cumulative cost per test run at the four-hour endpoint, including online harness optimization. Speedup/$ is the mean of task-level ratios, not the ratio of the aggregate columns. Harness Evolution’s offline training and validation costs are excluded.</p>
         <div class="prose">
           <h3>Baselines and interpretation</h3>
-          <p><strong>Frozen Harness</strong> remains unchanged throughout a task. <strong>Harness Evolution</strong> optimizes offline on 40 training tasks, selects a harness using 10 validation tasks, and freezes it for testing. <strong>Harness Scaling</strong> uses an external controller to revise the harness after the agent stops, then restarts the agent in the same workspace with a fresh interaction history. <strong>BOXBOX</strong> lets the agent initiate revisions during execution and resume with its existing history.</p>
+          <p><strong>Frozen Harness</strong> remains unchanged throughout a task. <strong>Harness Evolution</strong> optimizes offline on 40 training tasks, selects a harness using 10 validation tasks, and freezes it for testing. <strong>Harness Scaling</strong> uses an external controller for instance-guided adaptation: after the Judge evaluates a submission, the controller decides whether to keep or revise the harness. The agent continues from the same project workspace, preserving uncommitted changes and Git history. <strong>BOXBOX</strong> lets the task-solving agent initiate revisions when it encounters a harness limitation.</p>
           <p>Task-specific harness optimization sustains progress as execution continues. Over the second half of the four-hour budget, BOXBOX improves from 1.530× to 1.702×, while Frozen Harness largely levels off from 1.410× to 1.442×.</p>
           <details class="metric-details">
             <summary>Metric definitions and cost accounting</summary>
             <div>
-              <p>For each task, we take the geometric mean of best-so-far correct speedup across its three runs. Speedup@4h is the harmonic mean of those task-level values across the 50 test tasks. Speedup/$ averages each task’s speedup divided by its mean model cost.</p>
+              <p>For each task, we take the geometric mean of best-so-far correct speedup across its three runs. Speedup@4h is the harmonic mean of those task-level values across the 50 test tasks. For the main results, costs use the four-hour endpoint of the cost curve. Speedup/$ averages each task’s speedup divided by its mean model cost across runs at that endpoint.</p>
               <p>Allocating offline training and validation expenditure across Harness Evolution’s 150 test runs raises its mean cost to at least $33.73 per run.</p>
             </div>
           </details>
@@ -170,7 +171,7 @@
       <section class="research-section container-wide" id="analysis" aria-labelledby="analysis-title">
         <h2 id="analysis-title">What Makes Harness Optimization Effective?</h2>
         <div class="prose">
-          <p>On <strong>14 randomly sampled test tasks</strong>, we compare BOXBOX with two ablations: scheduling reviews every 30 minutes instead of letting the agent trigger them, and restricting reviews to predefined components instead of allowing full-harness editing. Full BOXBOX achieves higher speedup and greater cost efficiency than either variant.</p>
+          <p>On <strong>14 randomly sampled test tasks</strong>, we compare BOXBOX with two ablations: scheduling reviews every 30 minutes instead of letting the agent trigger them, and restricting each agent-triggered review to one predefined editing area. In the latter variant, the agent chooses among task guidance, tools and observability, context and memory, and runtime control. Full BOXBOX achieves higher speedup and greater cost efficiency than either variant.</p>
         </div>
         <div class="table-wrap" tabindex="0" role="region" aria-label="Ablation results; scroll horizontally on small screens">
           <table class="results-table">
@@ -178,7 +179,7 @@
             <thead><tr><th scope="col">Method</th><th scope="col">Speedup@4h ↑</th><th scope="col">Avg. cost ↓</th><th scope="col">Speedup/$ ↑</th></tr></thead>
             <tbody>
               <tr><th scope="row">w/o Agent Triggering</th><td>1.508×</td><td>$21.58</td><td>0.1338</td></tr>
-              <tr><th scope="row">w/o Full Editing</th><td>1.349×</td><td>$16.07</td><td>0.1132</td></tr>
+              <tr><th scope="row">w/o Unrestricted Editing</th><td>1.349×</td><td>$16.07</td><td>0.1132</td></tr>
               <tr class="our-result"><th scope="row">Full BOXBOX (Ours)</th><td><strong>1.584×</strong></td><td><strong>$15.07</strong></td><td><strong>0.3452</strong></td></tr>
             </tbody>
           </table>
